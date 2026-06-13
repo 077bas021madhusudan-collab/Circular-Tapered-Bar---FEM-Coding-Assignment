@@ -1,0 +1,76 @@
+/filnam, tapered_bar
+/prep7
+! Parameters (SI units)
+L  = 1        ! m
+P  = 1e4      ! N
+E  = 200e9    ! Pa
+d1 = 0.02     ! m
+d2 = 0.04     ! m
+pi = acos(-1)
+
+! Function-like macro to solve for given n and return uFEM (m)
+/com, --- Macro: solve_n(n_in) ---
+*macro, solve_n, n_in, u_out
+  n = n_in
+  le = L/n
+  slope = (d2 - d1)/L
+
+  /clear,nostart
+  /prep7
+  et, 1, link180
+  mp, ex, 1, E
+
+  ! Create nodes along X
+  *do,i,0,n
+    x = i*le
+    nsel, all
+    n, i+1, x, 0, 0
+  *enddo
+
+  ! Create elements with midpoint areas via real constants
+  *do,e,1,n
+    xm = (e - 0.5)*le
+    de = d1 + slope*xm
+    Ae = (pi/4.0)*de*de
+    r, e, Ae
+    type, 1
+    real, e
+    e, e, e+1
+  *enddo
+
+  ! BCs: fix node 1, prevent rigid motion; load P at the free end
+  d, 1, ux, 0
+  d, 1, uy, 0
+  d, 1, uz, 0
+  f, n+1, fx, P
+
+  finish
+  /solu
+  allsel, all
+  solve
+  finish
+
+  /post1
+  *get, uL, node, n+1, u, x
+  u_out = uL
+  finish
+*endm
+
+! Analytical displacement (for reference)
+u_exact = 4*P*L/(E*pi*d1*d2)
+
+! Evaluate for n = 1,2,3 and write CSV
+*cfopen, tapered_results, csv
+*vwrite, 'n','u_FEM(m)','u_exact(m)','rel_err(%)'
+(A,',',A,',',A,',',A)
+
+*do, ii, 1, 3
+  *use, solve_n, ii, uFEM
+  err = (uFEM - u_exact)/u_exact*100
+  *vwrite, ii, uFEM, u_exact, err
+  (F6.0,',',E16.8,',',E16.8,',',F12.6)
+*enddo
+*cfclose
+
+/com, Done. See tapered_results.csv for the n=1..3 table.
+finish

@@ -1,0 +1,45 @@
+import math
+from typing import List, Tuple
+
+def u_exact(P: float, L: float, E: float, d1: float, d2: float) -> float:
+    """Analytical free-end displacement."""
+    return 4.0 * P * L / (E * math.pi * d1 * d2)
+
+def u_fem_midpoint(P: float, L: float, E: float, d1: float, d2: float, n: int) -> float:
+    """FEM displacement using n uniform bar elements with midpoint diameter."""
+    le = L / n
+    slope = (d2 - d1) / L
+    s = 0.0
+    for e in range(1, n + 1):
+        xm = (e - 0.5) * le
+        d = d1 + slope * xm
+        s += le / (d * d)
+    return (4.0 * P / (E * math.pi)) * s
+
+def table(P: float, L: float, E: float, d1: float, d2: float, ns: List[int]) -> List[Tuple[int, float, float, float]]:
+    """Return [(n, u_fem, u_exact, rel_err_%), ...]."""
+    ue = u_exact(P, L, E, d1, d2)
+    out = []
+    for n in ns:
+        uf = u_fem_midpoint(P, L, E, d1, d2, n)
+        err = (uf - ue) / ue * 100.0
+        out.append((n, uf, ue, err))
+    return out
+
+if __name__ == "__main__":
+    # Example values (SI units)
+    L  = 1.0        # m
+    P  = 1.0e4      # N
+    E  = 200.0e9    # Pa
+    d1 = 0.02       # m
+    d2 = 0.04       # m
+
+    ns = [1, 2, 3]
+    rows = table(P, L, E, d1, d2, ns)
+
+    print("Circular tapered bar under axial load")
+    print(f"Inputs: L={L} m, P={P} N, E={E} Pa, d1={d1} m, d2={d2} m")
+    print("n, u_FEM (m), u_exact (m), rel_err (%)")
+    for n, uf, ue, err in rows:
+        print(f"{n}, {uf:.9e}, {ue:.9e}, {err: .3f}")
+
